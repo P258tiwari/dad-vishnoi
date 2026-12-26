@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: siteConfig.description,
   applicationName: siteConfig.name,
   creator: "Doctors At Door",
-  publisher: "DAD Clinic Pvt Ltd",
+  publisher: siteConfig.legalName,
   category: "healthcare",
   openGraph: {
     type: "website",

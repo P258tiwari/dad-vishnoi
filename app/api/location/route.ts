@@ -170,8 +170,8 @@ async function googleRequest(url: string, init: RequestInit) {
     signal: AbortSignal.timeout(12_000),
   });
   if (!response.ok) {
-    const detail = await response.text().then((value) => value.slice(0, 300)).catch(() => "Unavailable");
-    console.error(`[Dentist At Door] Google Maps request failed (${response.status}): ${detail}`);
+    // Google's error text can repeat the address searched for, so log only the status code.
+    console.error(`[Dentist At Door] Google Maps request failed (${response.status})`);
     throw new Error("Google Maps request failed.");
   }
   return response;

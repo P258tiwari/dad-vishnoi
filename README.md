@@ -66,6 +66,8 @@ The new database is [Ping Enquiries ? Vishnoi Dental](https://www.notion.so/347a
 
 The database includes all patient/contact fields, concern, transcript, consent, source, submission time, file attachments and the statuses `Active`, `Contacted`, `Scheduled`, `Served`, and `Closed`.
 
+To also record AI and child consent, add three **Checkbox** columns: `AI Consent`, `For Child` and `Guardian Confirmed`. Until they exist, the website still requires these consents but does not save them.
+
 The new schema stores city, state, country, pincode, map URL, coordinates, place ID and address source separately. Original concern, English summary, Hindi summary and voice transcript remain separate fields. Landmarks, consent, attachments and submission time are preserved. The dashboard supports location search and state filters.
 
 Views: **All Ping enquiries**, **Needs follow-up** (Active and Contacted), and **Enquiry pipeline** grouped by status.

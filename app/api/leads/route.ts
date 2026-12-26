@@ -9,6 +9,7 @@ import { createLead, submissionFingerprint } from "@/lib/lead-service";
 import { saveLeadToNotion } from "@/lib/notion-leads";
 import { checkRateLimit, isDuplicate, releaseDuplicate } from "@/lib/rate-limit";
 import { isTrustedMutation } from "@/lib/request-security";
+import { logError } from "@/lib/log-error";
 
 export const runtime = "nodejs";
 
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
     console.info(`[Dentist At Door] Notion enquiry saved: ${lead.leadId}`);
   } catch (error) {
     releaseDuplicate(fingerprint);
-    console.error(`[Dentist At Door] Notion save failed: ${lead.leadId}`, error);
+    logError(`Notion save failed: ${lead.leadId}`, error);
     return NextResponse.json({ ok: false, message: safeError }, { status: 503 });
   }
 

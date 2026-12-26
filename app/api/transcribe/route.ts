@@ -4,6 +4,8 @@ import { boundedRequest } from "@/lib/bounded-request";
 import { NextRequest, NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isTrustedMutation } from "@/lib/request-security";
+import { AI_CONSENT_REQUIRED_MESSAGE } from "@/lib/lead-schema";
+import { logError } from "@/lib/log-error";
 import { isSupportedUpload } from "@/lib/upload-validation";
 
 export const runtime = "nodejs";
@@ -52,6 +54,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const formData = await (await boundedRequest(request, 16777216)).formData();
+    if (formData.get("aiConsent") !== "true") {
+      return NextResponse.json({ ok: false, message: AI_CONSENT_REQUIRED_MESSAGE }, { status: 400 });
+    }
     const audio = formData.get("audio");
     if (!(audio instanceof File) || !audio.type.startsWith("audio/") || audio.size <= 0 || audio.size > MAX_AUDIO_BYTES || !await isSupportedUpload(audio)) {
       return NextResponse.json({ ok: false, message: "Record a voice note under 15 MB and try again." }, { status: 400 });
@@ -133,7 +138,7 @@ export async function POST(request: NextRequest) {
       summaryHindi: summary.summaryHindi.trim(),
     });
   } catch (error) {
-    console.error("[Dentist At Door] Voice processing failed", error);
+    logError("Voice processing failed", error);
     return NextResponse.json({ ok: false, message: safeError }, { status: 502 });
   }
 }

@@ -5,6 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isTrustedMutation } from "@/lib/request-security";
+import { AI_CONSENT_REQUIRED_MESSAGE } from "@/lib/lead-schema";
+import { logError } from "@/lib/log-error";
 
 export const runtime = "nodejs";
 
@@ -44,7 +46,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const parsed = summaryInputSchema.safeParse(await (await boundedRequest(request, 32768)).json());
+    const body = await (await boundedRequest(request, 32768)).json() as { aiConsent?: unknown } | null;
+    if (body?.aiConsent !== true) {
+      return NextResponse.json({ ok: false, message: AI_CONSENT_REQUIRED_MESSAGE }, { status: 400 });
+    }
+    const parsed = summaryInputSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ ok: false, message: "Keep the dental concern brief and try again." }, { status: 400 });
     }
@@ -116,7 +122,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ ok: true, summaryEnglish, summaryHindi });
   } catch (error) {
-    console.error("[Dentist At Door] Summary generation failed", error);
+    logError("Summary generation failed", error);
     return NextResponse.json({ ok: false, message: safeError }, { status: 502 });
   }
 }

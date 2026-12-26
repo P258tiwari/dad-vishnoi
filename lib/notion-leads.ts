@@ -43,6 +43,12 @@ function getConfig() {
   return { token, dataSourceId };
 }
 
+// Notion's error message can repeat submitted patient details, so keep only its short code.
+async function errorCode(response: Response) {
+  const body = await response.json().catch(() => null) as { code?: unknown } | null;
+  return typeof body?.code === "string" && /^[a-z_]{1,60}$/.test(body.code) ? body.code : "unknown";
+}
+
 async function notionRequest<T>(path: string, init: RequestInit = {}) {
   const { token } = getConfig();
   const response = await fetch(`${NOTION_API}${path}`, {
@@ -58,8 +64,7 @@ async function notionRequest<T>(path: string, init: RequestInit = {}) {
   });
 
   if (!response.ok) {
-    const detail = await response.text().then((value) => value.slice(0, 600)).catch(() => "Unavailable");
-    throw new Error(`Notion API returned ${response.status}: ${detail}`);
+    throw new Error(`Notion API returned ${response.status}: ${await errorCode(response)}`);
   }
   return response.json() as Promise<T>;
 }
@@ -89,8 +94,7 @@ async function uploadFile(file: File) {
     signal: AbortSignal.timeout(60_000),
   });
   if (!response.ok) {
-    const detail = await response.text().then((value) => value.slice(0, 600)).catch(() => "Unavailable");
-    throw new Error(`Notion file upload returned ${response.status}: ${detail}`);
+    throw new Error(`Notion file upload returned ${response.status}: ${await errorCode(response)}`);
   }
   return { id: created.id, name: file.name };
 }
@@ -145,6 +149,10 @@ export async function saveLeadToNotion(lead: DentalLead, files: File[]) {
         },
         "Attachment Count": { type: "number", number: uploads.length },
         Consent: { type: "checkbox", checkbox: lead.consent },
+        // Saved only once these columns exist in Notion (see the filter below).
+        "AI Consent": { type: "checkbox", checkbox: lead.aiConsent },
+        "For Child": { type: "checkbox", checkbox: lead.forChild },
+        "Guardian Confirmed": { type: "checkbox", checkbox: lead.guardianConfirmed },
         Source: { type: "select", select: { name: lead.source } },
         "Page URL": { type: "url", url: lead.pageUrl.startsWith("http") ? lead.pageUrl : null },
         "Submitted At": { type: "date", date: { start: lead.createdAt } },

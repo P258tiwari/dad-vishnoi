@@ -4,6 +4,7 @@ import { isAdminAuthenticated } from "@/lib/admin-auth";
 import { enquiryStatuses } from "@/lib/enquiry";
 import { getEnquiryStatus, updateEnquiryStatus } from "@/lib/notion-leads";
 import { isTrustedMutation } from "@/lib/request-security";
+import { logError } from "@/lib/log-error";
 import { boundedRequest } from "@/lib/bounded-request";
 
 export async function PATCH(request: NextRequest, context: RouteContext<"/api/admin/enquiries/[pageId]/status">) {
@@ -41,7 +42,7 @@ export async function PATCH(request: NextRequest, context: RouteContext<"/api/ad
     revalidatePath("/dashboard");
     return NextResponse.json({ ok: true, status });
   } catch (error) {
-    console.error("[Dentist At Door] Status update failed", error);
+    logError("Status update failed", error);
     return NextResponse.json({ ok: false, message: "Status could not be updated." }, { status: 503 });
   }
 }
