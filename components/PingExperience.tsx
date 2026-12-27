@@ -6,7 +6,7 @@ import { Check, CheckCircle2, ChevronDown, Crosshair, ExternalLink, FileImage, F
 import { createContext, FormEvent, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { trackEvent } from "@/lib/analytics";
 import { fetchWithTimeout } from "@/lib/fetch-with-timeout";
-import { leadInputSchema, normalizeIndianPhone } from "@/lib/lead-schema";
+import { AI_CONSENT_REQUIRED_MESSAGE, GUARDIAN_REQUIRED_MESSAGE, leadInputSchema, normalizeIndianPhone } from "@/lib/lead-schema";
 import {
   buildGoogleMapsLocationUrl,
   isIndianPincode,
@@ -113,6 +113,9 @@ type FormValues = {
   concern: string;
   transcript: string;
   consent: boolean;
+  aiConsent: boolean;
+  forChild: boolean;
+  guardianConfirmed: boolean;
   website: string;
 };
 
@@ -133,6 +136,9 @@ const initialValues: FormValues = {
   concern: "",
   transcript: "",
   consent: false,
+  aiConsent: false,
+  forChild: false,
+  guardianConfirmed: false,
   website: "",
 };
 
@@ -305,6 +311,14 @@ function LeadForm({
     return () => window.clearTimeout(timer);
   }, [addressQuery, step]);
 
+  // A paid Ping lives only in this form until it is saved, so warn before the page is closed or reloaded.
+  useEffect(() => {
+    if (!payment) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [payment]);
+
   const update = <K extends keyof FormValues>(field: K, value: FormValues[K]) => {
     setValues((current) => {
       const next = { ...current, [field]: value } as FormValues;
@@ -455,7 +469,10 @@ function LeadForm({
       else if (!isIndianPincode(values.pincode)) nextErrors.pincode = "Enter a valid 6-digit Indian pincode.";
       if (!isIndianState(values.state)) nextErrors.state = "Select your state or union territory.";
     }
-    if (step === 3 && !values.consent) nextErrors.consent = "Consent is required so the team can contact you.";
+    if (step === 3) {
+      if (values.forChild && !values.guardianConfirmed) nextErrors.guardianConfirmed = GUARDIAN_REQUIRED_MESSAGE;
+      if (!values.consent) nextErrors.consent = "Please agree so we can handle your enquiry.";
+    }
 
     setErrors((current) => ({ ...current, ...nextErrors }));
     const firstError = Object.keys(nextErrors)[0];
@@ -500,9 +517,17 @@ function LeadForm({
     });
   };
 
+  const clearSummary = () => {
+    setSummaryEnglish("");
+    setSummaryHindi("");
+    setSummaryStatus("idle");
+    setSummaryError("");
+  };
+
   const transcribeRecording = async (audio: File) => {
     setRecordingStatus("processing");
     const formData = new FormData();
+    formData.append("aiConsent", "true"); // startRecording requires consent, and the box is locked until this finishes.
     formData.append("audio", audio, audio.name);
     try {
       const response = await fetchWithTimeout("/api/transcribe", { method: "POST", body: formData }, 75_000);
@@ -542,6 +567,15 @@ function LeadForm({
 
   const startRecording = async () => {
     setAttachmentError("");
+    const consentErrors: Record<string, string> = {};
+    if (values.forChild && !values.guardianConfirmed) consentErrors.guardianConfirmed = GUARDIAN_REQUIRED_MESSAGE;
+    if (!values.aiConsent) consentErrors.aiConsent = AI_CONSENT_REQUIRED_MESSAGE;
+    const firstMissing = Object.keys(consentErrors)[0];
+    if (firstMissing) {
+      setErrors((current) => ({ ...current, ...consentErrors }));
+      focusField(firstMissing);
+      return;
+    }
     if (attachments.length >= 8) {
       setAttachmentError("Remove one reference file before adding a voice note.");
       return;
@@ -554,10 +588,7 @@ function LeadForm({
     try {
       setValues((current) => ({ ...current, transcript: "" }));
       setTranscriptPreview("");
-      setSummaryEnglish("");
-      setSummaryHindi("");
-      setSummaryStatus("idle");
-      setSummaryError("");
+      clearSummary();
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       mediaStreamRef.current = stream;
       const preferredMime = ["audio/webm;codecs=opus", "audio/ogg;codecs=opus", "audio/mp4"]
@@ -615,8 +646,14 @@ function LeadForm({
     const concern = values.concern.trim();
     const transcript = values.transcript.trim();
     const hasUntranscribedAudio = attachments.some((file) => file.type.startsWith("audio/")) && !transcript;
+    if (!values.aiConsent || (!concern && !transcript && !hasUntranscribedAudio)) {
+      clearSummary();
+      setStep(4);
+      trackEvent("ping_summary_view", { source, input: "no_ai" });
+      return;
+    }
     if (!concern && hasUntranscribedAudio) {
-      setSummaryError("We couldn't transcribe that recording. Type a brief concern or record it again to create a summary.");
+      setSummaryError("We couldn't transcribe that recording. Type a brief concern or record it again. To continue without AI, untick the OpenAI box.");
       return;
     }
 
@@ -628,22 +665,12 @@ function LeadForm({
       return;
     }
 
-    if (!concern && !transcript) {
-      setSummaryEnglish("I did not provide a dental concern.");
-      setSummaryHindi("मैंने दाँतों से जुड़ी कोई समस्या नहीं बताई।");
-      setSummaryLanguage("en");
-      setSummaryStatus("ready");
-      setStep(4);
-      trackEvent("ping_summary_view", { source, input: "empty" });
-      return;
-    }
-
     setSummaryStatus("processing");
     try {
       const response = await fetchWithTimeout("/api/summary", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ concern, transcript }),
+        body: JSON.stringify({ concern, transcript, aiConsent: values.aiConsent }),
       }, 60_000);
       const result = (await response.json()) as {
         ok?: boolean;
@@ -662,7 +689,7 @@ function LeadForm({
       trackEvent("ping_summary_view", { source, input: concern && transcript ? "text_and_voice" : concern ? "text" : "voice" });
     } catch (error) {
       setSummaryStatus("error");
-      setSummaryError(error instanceof Error ? error.message : "We couldn't create the summary right now. Please try again.");
+      setSummaryError(`${error instanceof Error ? error.message : "We couldn't create the summary right now. Please try again."} To continue without AI, untick the OpenAI box.`);
       trackEvent("ping_summary_error", { source });
     }
   };
@@ -787,6 +814,9 @@ function LeadForm({
     placeId: values.placeId,
   });
   const reviewAddress = formatCompleteAddress(values);
+  const aiBusy = recordingStatus === "recording" || recordingStatus === "processing" || summaryStatus === "processing";
+  const willUseAi = values.aiConsent && Boolean(values.concern.trim() || values.transcript.trim() || attachments.some((file) => file.type.startsWith("audio/")));
+  const hasAiSummary = Boolean(summaryEnglish && summaryHindi);
   const pincodeIsEligible = isIndianPincode(values.pincode);
   const canContinue = step === 1
     ? values.fullName.trim().length >= 2 && Boolean(normalizeIndianPhone(values.phone)) && Boolean(normalizeIndianPhone(values.whatsapp))
@@ -979,6 +1009,43 @@ function LeadForm({
 
         {step === 3 ? (
           <div className="step-fields">
+            <div className="consent-card">
+              <CheckRow
+                name="forChild"
+                checked={values.forChild}
+                disabled={aiBusy || Boolean(payment)}
+                onChange={(checked) => {
+                  update("forChild", checked);
+                  update("guardianConfirmed", false);
+                }}
+              >
+                This enquiry is for a child under 18.
+              </CheckRow>
+              {values.forChild ? (
+                <CheckRow name="guardianConfirmed" checked={values.guardianConfirmed} disabled={aiBusy || Boolean(payment)} error={errors.guardianConfirmed} onChange={(checked) => update("guardianConfirmed", checked)}>
+                  I am the child&apos;s parent or legal guardian, and I am submitting this enquiry.
+                </CheckRow>
+              ) : null}
+            </div>
+            <div className="consent-card">
+              <p id="ai-consent-text">
+                Your voice note will be sent to OpenAI to turn it into text and make a summary. If you type your concern, we will send that text to OpenAI too. Read our <PrivacyLink />.
+              </p>
+              <CheckRow
+                name="aiConsent"
+                checked={values.aiConsent}
+                disabled={aiBusy}
+                error={errors.aiConsent}
+                describedBy="ai-consent-text"
+                onChange={(checked) => {
+                  update("aiConsent", checked);
+                  if (!checked) clearSummary();
+                }}
+              >
+                I agree.
+              </CheckRow>
+              <p>Don&apos;t want to use AI? Leave this box empty, type your concern and send your enquiry.</p>
+            </div>
             <Field
               label="Brief dental concern (optional)"
               labelExtra={(
@@ -998,10 +1065,7 @@ function LeadForm({
               error={errors.concern}
               onChange={(value) => {
                 update("concern", value);
-                setSummaryEnglish("");
-                setSummaryHindi("");
-                setSummaryStatus("idle");
-                setSummaryError("");
+                clearSummary();
               }}
               textarea
               placeholder="Type briefly, or record in English, Hindi or Hinglish"
@@ -1072,24 +1136,22 @@ function LeadForm({
                 ) : null}
               </div>
             </details>
-            <label className="check-row consent-card">
-              <input id="field-consent" type="checkbox" checked={values.consent} onChange={(event) => update("consent", event.target.checked)} aria-invalid={Boolean(errors.consent)} />
-              <span>
-                I agree to be contacted about my Dentist At Door enquiry. Read our <Link className="font-bold text-aqua-dark underline underline-offset-2" href="/privacy-policy">Privacy Policy</Link>.
-                {errors.consent ? <span className="field-error mt-1 block">{errors.consent}</span> : null}
-              </span>
-            </label>
+            <div className="consent-card">
+              <CheckRow name="consent" checked={values.consent} disabled={Boolean(payment)} error={errors.consent} onChange={(checked) => update("consent", checked)}>
+                I agree that Doctors At Door and Vishnoi Dental Hospital may use my contact, address and dental details, including any voice notes and files I add, to handle my enquiry and contact me. My enquiry will be stored in Notion, and my payment will be handled by Razorpay. Read our <PrivacyLink />.
+              </CheckRow>
+            </div>
           </div>
         ) : null}
 
         {step === 4 ? (
           <div className="step-fields summary-step" aria-live="polite">
-            <div className="summary-review-card">
+            {hasAiSummary ? <div className="summary-review-card">
               <div className="summary-review-intro">
                 <span aria-hidden="true"><Sparkles size={19} /></span>
                 <div>
                   <b>Your dental concern is summarized</b>
-                  <p>Review the summary and switch languages before checkout.</p>
+                  <p>Made by AI. Please check it before sending.</p>
                 </div>
               </div>
 
@@ -1106,8 +1168,22 @@ function LeadForm({
                 <p>{summaryLanguage === "hi" ? summaryHindi : summaryEnglish}</p>
               </article>
 
-              <p className="summary-disclaimer">AI-generated from the information you provided. It is a summary, not a diagnosis or treatment recommendation.</p>
-            </div>
+              <p className="summary-disclaimer">This is a summary of what you told us. It is not a diagnosis or treatment recommendation.</p>
+            </div> : (
+              <div className="summary-review-card">
+                <div className="summary-review-intro">
+                  <span aria-hidden="true"><FileText size={19} /></span>
+                  <div>
+                    <b>Your dental concern</b>
+                    <p>Please check it before sending. No AI summary was made.</p>
+                  </div>
+                </div>
+                <article className="summary-content">
+                  <span>What you told us</span>
+                  <p>{[values.concern.trim(), values.transcript.trim()].filter(Boolean).join("\n\n") || (attachments.some((file) => file.type.startsWith("audio/")) ? "Your voice note is attached." : "You did not add a dental concern.")}</p>
+                </article>
+              </div>
+            )}
 
             <div className="summary-review-details" aria-label="Your enquiry details">
               <section className="summary-detail-section" aria-labelledby="review-contact-heading">
@@ -1184,10 +1260,10 @@ function LeadForm({
             <button
               className="ping-button submit-button step-next"
               type="submit"
-              disabled={summaryStatus === "processing" || recordingStatus === "recording" || recordingStatus === "processing"}
+              disabled={aiBusy}
             >
-              {summaryStatus === "processing" ? <LoaderCircle className="animate-spin" size={18} /> : <Sparkles size={17} />}
-              {summaryStatus === "processing" ? "Creating your summary…" : "Get the summary"}
+              {summaryStatus === "processing" ? <LoaderCircle className="animate-spin" size={18} /> : willUseAi ? <Sparkles size={17} /> : null}
+              {summaryStatus === "processing" ? "Creating your summary…" : willUseAi ? "Get the summary" : "Continue"}
             </button>
           ) : step === 4 ? (
             <button className="ping-button submit-button step-next" type="submit">Continue to checkout</button>
@@ -1200,6 +1276,32 @@ function LeadForm({
         </div>
         {step >= 3 ? <p className="text-center text-[.72rem] leading-5 text-ink-soft">This is a coordination request, not a confirmed appointment.</p> : null}
       </form>
+    </>
+  );
+}
+
+// Opens in a new tab so the details already typed in the form are not lost.
+function PrivacyLink() {
+  return <Link className="font-bold text-aqua-dark underline underline-offset-2" href="/privacy-policy" target="_blank">Privacy Policy</Link>;
+}
+
+function CheckRow({ name, checked, onChange, error, disabled, describedBy, children }: {
+  name: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  error?: string;
+  disabled?: boolean;
+  describedBy?: string;
+  children: ReactNode;
+}) {
+  const errorId = error ? `error-${name}` : undefined;
+  return (
+    <>
+      <label className="check-row">
+        <input id={`field-${name}`} type="checkbox" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} aria-invalid={Boolean(error)} aria-describedby={[describedBy, errorId].filter(Boolean).join(" ") || undefined} />
+        <span>{children}</span>
+      </label>
+      {error ? <span id={errorId} className="field-error" role="alert">{error}</span> : null}
     </>
   );
 }

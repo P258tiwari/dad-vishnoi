@@ -14,6 +14,8 @@ export const siteConfig = {
   name: "Dentist At Door",
   parentBrand: "Doctors At Door",
   partner: "Vishnoi Dental Hospital",
+  legalName: "D.A.D. CLINIK PRIVATE LIMITED",
+  grievanceOfficer: { name: "Prakhar Tiwari", email: "prakhar@doctorsatdoor.com" },
   title: "Dentist At Door | Dental Enquiry at Ease",
   description:
     "Dental enquiry at ease. Send a Ping and the Vishnoi Dental Hospital coordination team will contact you to understand your dental concern and help with the next step.",

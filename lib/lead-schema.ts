@@ -15,6 +15,9 @@ const phoneSchema = z.string().trim().refine((value) => normalizeIndianPhone(val
   message: "Enter a valid 10-digit Indian mobile number.",
 });
 
+export const GUARDIAN_REQUIRED_MESSAGE = "A parent or legal guardian must confirm before we can continue.";
+export const AI_CONSENT_REQUIRED_MESSAGE = "Please agree to the use of OpenAI first, or type your concern and continue without AI.";
+
 export const leadInputSchema = z.object({
   fullName: z.string().transform(stripUnsafe).pipe(z.string().min(2, "Enter your full name.").max(100)),
   phone: phoneSchema,
@@ -36,11 +39,17 @@ export const leadInputSchema = z.object({
   transcript: z.string().transform(stripUnsafe).pipe(z.string().max(5000, "Keep the transcript under 5000 characters.")).optional().default(""),
   summaryEnglish: z.string().transform(stripUnsafe).pipe(z.string().max(1200)).optional().default(""),
   summaryHindi: z.string().transform(stripUnsafe).pipe(z.string().max(1200)).optional().default(""),
-  consent: z.boolean().refine(Boolean, "Consent is required so the team can contact you."),
+  consent: z.boolean().refine(Boolean, "Please agree so we can handle your enquiry."),
+  aiConsent: z.boolean().optional().default(false),
+  forChild: z.boolean().optional().default(false),
+  guardianConfirmed: z.boolean().optional().default(false),
   website: z.string().max(200).optional().default(""),
   startedAt: z.number().int().positive(),
   pageUrl: z.string().url().max(500).optional(),
 }).superRefine((value, context) => {
+  if (value.forChild && !value.guardianConfirmed) {
+    context.addIssue({ code: "custom", path: ["guardianConfirmed"], message: GUARDIAN_REQUIRED_MESSAGE });
+  }
   const hasLatitude = typeof value.latitude === "number";
   const hasLongitude = typeof value.longitude === "number";
   if (hasLatitude !== hasLongitude) {
@@ -63,6 +72,9 @@ export type DentalLead = {
   state: IndianState;
   country: "India";
   consent: boolean;
+  aiConsent: boolean;
+  forChild: boolean;
+  guardianConfirmed: boolean;
   landmark?: string;
   pincode: string;
   latitude?: number;

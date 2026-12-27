@@ -4,6 +4,7 @@ import { LogOut, RefreshCw } from "lucide-react";
 import { EnquiryDashboard } from "@/components/EnquiryDashboard";
 import { requireAdmin } from "@/lib/admin-auth";
 import { listEnquiries } from "@/lib/notion-leads";
+import { logError } from "@/lib/log-error";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -17,8 +18,9 @@ export default async function DashboardPage() {
   let loadError = "";
   try {
     enquiries = await listEnquiries();
+    console.info("[Dentist At Door] Admin opened the dashboard");
   } catch (error) {
-    console.error("[Dentist At Door] Dashboard load failed", error);
+    logError("Dashboard load failed", error);
     loadError = error instanceof Error && error.message.startsWith("Notion integration is not configured")
       ? "Connect the website to Notion by setting NOTION_API_KEY and NOTION_DATA_SOURCE_ID."
       : "Enquiries could not be loaded from Notion. Check the integration connection and try again.";

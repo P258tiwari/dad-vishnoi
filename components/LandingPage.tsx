@@ -16,7 +16,7 @@ export function LandingPage() {
             <div className="conversion-hero-actions">
               <PingButton source="conversion_hero" className="conversion-hero-ping">Ping</PingButton>
             </div>
-            <p className="conversion-hero-reassurance"><CheckCircle2 size={17} aria-hidden="true" /> <TranslatedText en="Consultation with Dr Manish Vishnoi: ₹1,500. Pay first, then share your details." hi="डॉ. मनीष विश्नोई से परामर्श: ₹1,500। पहले भुगतान करें, फिर अपनी जानकारी साझा करें।" /></p>
+            <p className="conversion-hero-reassurance"><CheckCircle2 size={17} aria-hidden="true" /> <TranslatedText en="Consultation with Dr Manish Vishnoi: ₹1,500. Share your details first, then pay." hi="डॉ. मनीष विश्नोई से परामर्श: ₹1,500। पहले अपनी जानकारी साझा करें, फिर भुगतान करें।" /></p>
             <div className="hero-partner" aria-label="In collaboration with Vishnoi Dental Hospital">
               <span className="hero-partner-label"><TranslatedText en="In collaboration with" hi="के सहयोग से" /></span>
               <Image className="hero-partner-logo" src="/brand/vishnoi-dental-transparent.png" alt="Vishnoi Dental Hospital" width={2170} height={725} sizes="(max-width: 767px) 280px, 340px" />

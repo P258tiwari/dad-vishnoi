@@ -5,6 +5,7 @@ import { normalizeIndianPhone } from "@/lib/lead-schema";
 import { createConsultationOrder } from "@/lib/razorpay";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isTrustedMutation } from "@/lib/request-security";
+import { logError } from "@/lib/log-error";
 
 export const runtime = "nodejs";
 
@@ -27,7 +28,7 @@ export async function POST(request: NextRequest) {
     const order = await createConsultationOrder({ name: parsed.data.fullName, phone: normalizeIndianPhone(parsed.data.phone)! });
     return NextResponse.json({ ok: true, ...order });
   } catch (error) {
-    console.error("[Dentist At Door] Razorpay order failed", error);
+    logError("Razorpay order failed", error);
     return NextResponse.json({ ok: false, message: "Payment is unavailable right now. Please try again shortly." }, { status: 503 });
   }
 }

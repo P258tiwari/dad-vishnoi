@@ -31,6 +31,6 @@ Payments are verified server-side: only Razorpay-signed, captured ₹1,500 payme
 
 Still required: normal-browser Turnstile verification; desktop/mobile visual checks in both languages; a real payment and clearly labelled enquiry with attachment; confirmation of storage in Notion and dashboard status updates. No payment was made, no live enquiry submitted, and no external service credentials were functionally validated by this audit.
 
-Hindi translation currently covers the homepage and footer, not every form and legal-page string. Confirm cancellation/refund handling with the service owner; no new refund policy was invented.
+Hindi translation currently covers the homepage and footer, not every form and legal-page string. Refund rule from the service owner (27 December 2026): full refund if the patient cannot speak with Dr. Manish Vishnoi; no refund once the consultation has taken place.
 
 Dependency advisory reviewed: https://github.com/advisories/GHSA-mrhx-c7xc-m3w5 (patched version 4.6.6).

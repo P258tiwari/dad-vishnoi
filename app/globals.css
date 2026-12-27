@@ -250,7 +250,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .add-address-line span { display: grid; width: 1.25rem; height: 1.25rem; place-items: center; border-radius: 50%; background: #f0eef9; font-size: 1rem; line-height: 1; }
 .optional-address-row { position: relative; }
 .remove-address-line { position: absolute; right: 0; top: 0; display: inline-flex; align-items: center; gap: .2rem; border: 0; background: transparent; padding: 0; color: #8a6670; font-size: .68rem; font-weight: 800; cursor: pointer; }
-.consent-card { border: 1px solid #e4dfef; border-radius: .9rem; background: #f7f5fb; padding: .9rem; }
+.consent-card { display: grid; gap: .6rem; border: 1px solid #e4dfef; border-radius: .9rem; background: #f7f5fb; padding: .9rem; }
+.consent-card > p { margin: 0; color: #4d6879; font-size: .8rem; line-height: 1.55; }
 .step-actions { display: flex; gap: .75rem; margin-top: auto; padding-top: .25rem; }
 .step-back { min-height: 3.35rem; border: 1px solid #ded8ef; border-radius: 999px; background: white; padding: .75rem 1.35rem; color: var(--navy); font-weight: 800; cursor: pointer; transition: border-color .15s, background .15s; }
 .step-back:hover { border-color: #bdb2df; background: #f8f6fc; }

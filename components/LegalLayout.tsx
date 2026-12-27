@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { siteConfig } from "@/lib/site";
 import { Footer } from "./Footer";
 import { Header } from "./Header";
 import { PublicShell } from "./PublicShell";
@@ -15,9 +16,9 @@ export function LegalLayout({ eyebrow, title, intro, children }: { eyebrow: stri
           <p className="text-lg">{intro}</p>
           <div className="legal-note text-sm">
             <b>Document details</b><br />
-            Legal Entity Name: <span className="font-semibold text-aqua-dark">DAD Clinic Pvt Ltd</span><br />
+            Legal Entity Name: <span className="font-semibold text-aqua-dark">{siteConfig.legalName}</span><br />
             Registered Address: <span className="font-semibold text-aqua-dark">Kanpur, Uttar Pradesh</span><br />
-            Effective Date: <span className="font-semibold text-aqua-dark">15 August 2026</span>
+            Effective Date: <span className="font-semibold text-aqua-dark">1 January 2027</span>
           </div>
           {children}
         </article>

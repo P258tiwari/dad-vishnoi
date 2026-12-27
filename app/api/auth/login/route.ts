@@ -38,6 +38,7 @@ export async function POST(request: NextRequest) {
     if (!verifyAdminCredentials(parsed.data.username, parsed.data.password)) {
       return NextResponse.json({ ok: false, message: "Incorrect username or password." }, { status: 401 });
     }
+    console.info("[Dentist At Door] Admin signed in");
     const response = NextResponse.json({ ok: true });
     response.cookies.set(ADMIN_COOKIE_NAME, createAdminSessionToken(), adminSessionCookieOptions);
     return response;

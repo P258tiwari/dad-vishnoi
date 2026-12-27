@@ -26,8 +26,10 @@ async function razorpayRequest<T>(path: string, body?: unknown) {
     signal: AbortSignal.timeout(20_000),
   });
   if (!response.ok) {
-    const detail = await response.text().then((value) => value.slice(0, 300)).catch(() => "Unavailable");
-    throw new Error(`Razorpay API returned ${response.status}: ${detail}`);
+    // Razorpay's error description can repeat customer details, so keep only its short code.
+    const body = await response.json().catch(() => null) as { error?: { code?: unknown } } | null;
+    const code = body?.error?.code;
+    throw new Error(`Razorpay API returned ${response.status}: ${typeof code === "string" && /^[A-Z_]{1,60}$/.test(code) ? code : "unknown"}`);
   }
   return response.json() as Promise<T>;
 }

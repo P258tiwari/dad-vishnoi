@@ -9,6 +9,7 @@ import { saveLeadToNotion } from "@/lib/notion-leads";
 import { verifyConsultationPayment } from "@/lib/razorpay";
 import { checkRateLimit, isDuplicate, releaseDuplicate } from "@/lib/rate-limit";
 import { isTrustedMutation } from "@/lib/request-security";
+import { logError } from "@/lib/log-error";
 
 export const runtime = "nodejs";
 
@@ -98,7 +99,7 @@ export async function POST(request: NextRequest) {
     payment = await verifyConsultationPayment(paymentInput.data);
   } catch (error) {
     releaseDuplicate(lockKey);
-    console.error("[Dentist At Door] Razorpay verification failed", error);
+    logError("Razorpay verification failed", error);
     return NextResponse.json({ ok: false, message: "We couldn't confirm your payment right now. Please try again. You won't be charged again." }, { status: 503 });
   }
   if (!payment) {
@@ -114,7 +115,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ ok: true, leadId: saved.leadId, duplicate: saved.duplicate }, { status: saved.duplicate ? 200 : 201 });
   } catch (error) {
     releaseDuplicate(lockKey);
-    console.error(`[Dentist At Door] Notion save failed for paid ${payment.paymentId}: ${lead.leadId}`, error);
+    logError(`Notion save failed for paid ${payment.paymentId}: ${lead.leadId}`, error);
     return NextResponse.json({ ok: false, message: paidSaveError }, { status: 503 });
   }
 }
