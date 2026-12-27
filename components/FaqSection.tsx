@@ -46,8 +46,8 @@ const faqs = [
   {
     question: "What happens after I make the payment?",
     questionHi: "भुगतान के बाद क्या होगा?",
-    answer: "After successful payment, the coordination team will contact you, collect the required patient details, and provide you with the confirmed consultation slot and further instructions.",
-    answerHi: "सफल भुगतान के बाद समन्वय टीम आपसे संपर्क करेगी, मरीज़ की आवश्यक जानकारी लेगी और आपको परामर्श का पुष्ट समय तथा आगे के निर्देश देगी।",
+    answer: "After successful payment, the coordination team will contact you with your confirmed consultation slot and further instructions.",
+    answerHi: "सफल भुगतान के बाद समन्वय टीम आपसे संपर्क करेगी और आपको परामर्श का पुष्ट समय तथा आगे के निर्देश देगी।",
   },
   {
     question: "What if further examination is required after the video consultation?",
